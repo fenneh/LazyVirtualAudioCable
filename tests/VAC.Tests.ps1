@@ -105,3 +105,32 @@ Describe 'Stop-VAC.ps1' {
         Should -Invoke Stop-Process -Times 0 -Exactly
     }
 }
+
+Describe 'Restart-VAC.ps1' {
+    BeforeEach {
+        Mock Test-Path { $true }
+        Mock Start-Process
+        Mock Stop-Process
+        Mock Wait-Process
+    }
+
+    It 'waits for running repeaters to exit before starting new ones' {
+        Mock Get-Process { @([pscustomobject]@{ Id = 123 }, [pscustomobject]@{ Id = 456 }) }
+
+        & "$script:repoRoot/Restart-VAC.ps1"
+
+        Should -Invoke Stop-Process -Times 2 -Exactly
+        Should -Invoke Wait-Process -Times 2 -Exactly
+        Should -Invoke Start-Process -Times 1
+    }
+
+    It 'starts repeaters when none are running' {
+        Mock Get-Process
+
+        & "$script:repoRoot/Restart-VAC.ps1"
+
+        Should -Invoke Stop-Process -Times 0 -Exactly
+        Should -Invoke Wait-Process -Times 0 -Exactly
+        Should -Invoke Start-Process -Times 1
+    }
+}
