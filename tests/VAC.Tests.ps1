@@ -134,3 +134,31 @@ Describe 'Restart-VAC.ps1' {
         Should -Invoke Start-Process -Times 1
     }
 }
+
+Describe 'Register-ScheduledTask.ps1' -Skip:(-not (Get-Command Register-ScheduledTask -ErrorAction SilentlyContinue)) {
+    BeforeEach {
+        Mock Get-ScheduledTask
+        Mock Unregister-ScheduledTask
+        Mock Register-ScheduledTask
+        Mock Write-Host
+    }
+
+    It 'registers a logon task that can start on battery' {
+        & "$script:repoRoot/Register-ScheduledTask.ps1"
+
+        Should -Invoke Register-ScheduledTask -Times 1 -Exactly -ParameterFilter {
+            $TaskName -eq 'LazyVirtualAudioCable' -and
+            $Settings.DisallowStartIfOnBatteries -eq $false -and
+            $Settings.StopIfGoingOnBatteries -eq $false
+        }
+    }
+
+    It 'removes an existing task before registering' {
+        Mock Get-ScheduledTask { [pscustomobject]@{ TaskName = 'LazyVirtualAudioCable' } }
+
+        & "$script:repoRoot/Register-ScheduledTask.ps1"
+
+        Should -Invoke Unregister-ScheduledTask -Times 1 -Exactly
+        Should -Invoke Register-ScheduledTask -Times 1 -Exactly
+    }
+}
